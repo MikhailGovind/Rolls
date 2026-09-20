@@ -279,7 +279,10 @@
 
     <sc-if value="{{ isLocation }}" hint-placeholder-val="{{ false }}">
     <div style="display:flex; align-items:center; gap:9px; background:{{ paper }}; border:1px solid rgba(var(--t-brgb,42,40,35),0.12); border-radius:11px; padding:11px 13px; margin-bottom:12px;"><span style="flex:none; width:13px; height:13px; border-radius:50%; border:2px solid var(--t-muted,#9A9280); box-sizing:border-box;"></span><input value="{{ locQuery }}" onChange="{{ onLocInput }}" placeholder="Search places" style="flex:1; min-width:0; border:none; background:transparent; outline:none; font-family:'Hanken Grotesk'; font-size:15px; color:var(--t-ink,#2A2823);" /></div>
-    <div style="display:flex; flex-direction:column;"><sc-for list="{{ locRows }}" as="loc" hint-placeholder-count="5"><button onClick="{{ loc.onClick }}" style="appearance:none; width:100%; text-align:left; cursor:pointer; background:transparent; border:none; border-bottom:1px solid rgba(var(--t-brgb,42,40,35),0.08); padding:13px 4px; display:flex; align-items:center; gap:11px;"><span style="flex:none; width:12px; height:12px; border-radius:50%; border:2px solid {{ accentDeep }}; box-sizing:border-box;"></span><span style="font-family:'Hanken Grotesk'; font-size:15px; color:var(--t-ink,#2A2823);">{{ loc.label }}</span></button></sc-for></div>
+    <button onClick="{{ useMyLocation }}" style="appearance:none; width:100%; cursor:pointer; display:flex; align-items:center; gap:10px; background:{{ card }}; border:1px solid rgba(var(--t-brgb,42,40,35),0.12); border-radius:12px; padding:13px 14px; margin-bottom:10px; text-align:left;"><span style="flex:none; width:15px; height:15px; border-radius:50%; border:2px solid {{ accentDeep }}; box-sizing:border-box; position:relative;"><span style="position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); width:5px; height:5px; border-radius:50%; background:{{ accentDeep }};"></span></span><span style="flex:1; min-width:0; font-family:'Hanken Grotesk'; font-size:15px; font-weight:600; color:var(--t-ink,#2A2823);">{{ locBtnLabel }}</span></button>
+    <sc-if value="{{ frameCoords }}" hint-placeholder-val="{{ false }}"><span style="display:block; font-family:'DM Mono',monospace; font-size:11px; color:var(--t-muted,#9A9280); margin-bottom:10px;">Pinned at {{ frameCoords }}</span></sc-if>
+    <div style="display:flex; flex-direction:column;"><sc-for list="{{ locRows }}" as="loc" hint-placeholder-count="5"><button onClick="{{ loc.onClick }}" style="appearance:none; width:100%; text-align:left; cursor:pointer; background:transparent; border:none; border-bottom:1px solid rgba(var(--t-brgb,42,40,35),0.08); padding:13px 4px; display:flex; align-items:center; gap:11px;"><span style="flex:none; width:12px; height:12px; border-radius:50%; border:2px solid {{ accentDeep }}; box-sizing:border-box;"></span><span style="flex:1; min-width:0; font-family:'Hanken Grotesk'; font-size:15px; color:var(--t-ink,#2A2823);">{{ loc.label }}</span><span style="flex:none; font-size:11px; color:{{ accentDeep }};">{{ loc.pinned }}</span></button></sc-for></div>
+    <sc-if value="{{ hasFrameLoc }}" hint-placeholder-val="{{ false }}"><button onClick="{{ clearLoc }}" style="appearance:none; width:100%; cursor:pointer; background:transparent; border:none; padding:14px 4px 2px; text-align:left; font-family:'Hanken Grotesk'; font-size:13px; font-weight:600; color:var(--t-muted3,#7A7264);">Clear location</button></sc-if>
     </sc-if>
 
     <sc-if value="{{ isStamp }}" hint-placeholder-val="{{ false }}">
@@ -420,7 +423,7 @@ class Component extends DCLogic {
     const init = this.buildInitial(props);
     this.state = {
       roll: init.roll, frames: init.frames, cur: init.cur, maxFrame: init.maxFrame,
-      sheet: null, wheelIndex: 0, locQuery: '', noteDraft: '', nameDraft: '', pickDraft: '',
+      sheet: null, wheelIndex: 0, locQuery: '', locBusy: false, noteDraft: '', nameDraft: '', pickDraft: '',
       customLights: this._initCustomLights, lightDraft: '', lightEditIdx: -1, lightEditDraft: '',
       stampDateDraft: '', stampTimeDraft: '', toast: null, dragDX: 0,
     };
@@ -500,6 +503,7 @@ class Component extends DCLogic {
   }
   cf() { return this.state.frames[this.state.cur] || {}; }
   setFrameVal(key, v) { this.setState(s => ({ frames: { ...s.frames, [s.cur]: { ...s.frames[s.cur], [key]: v } } })); }
+  setFrameVals(obj) { this.setState(s => ({ frames: { ...s.frames, [s.cur]: { ...s.frames[s.cur], ...obj } } })); }
   setRoll(k, v) { this.setState(s => ({ roll: { ...s.roll, [k]: v } })); }
 
   openSheet = (sheet) => {
@@ -666,7 +670,38 @@ class Component extends DCLogic {
       return { customLights: list, lightEditIdx: -1, lightEditDraft: '', frames };
     });
   };
-  pickLoc = (l) => { this.setFrameVal('location', l); this.closeSheet(); };
+  pickLoc = (l, lat, lng) => {
+    if (typeof lat === 'number' && typeof lng === 'number') this.setFrameVals({ location: l, lat, lng });
+    else this.setFrameVals({ location: l, lat: undefined, lng: undefined });
+    this.closeSheet();
+  };
+  useMyLocation = () => {
+    if (!navigator.geolocation) { this.toastMsg('This device can\u2019t share a location'); return; }
+    this.setState({ locBusy: true });
+    navigator.geolocation.getCurrentPosition((pos) => {
+      const lat = pos.coords.latitude, lng = pos.coords.longitude;
+      const rough = lat.toFixed(4) + ', ' + lng.toFixed(4);
+      // reverse geocode for a human place name; fall back to coordinates offline
+      fetch('https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=14&lat=' + lat + '&lon=' + lng, { headers: { 'Accept': 'application/json' } })
+        .then((r) => r.ok ? r.json() : null)
+        .then((j) => {
+          const a = (j && j.address) || {};
+          const junk = /ward\s*\d+|district\s*\d+|^unnamed/i;
+          const pick = [a.neighbourhood, a.suburb, a.quarter, a.village, a.town, a.city_district, a.city, a.municipality, a.county].filter((x) => x && !junk.test(x));
+          const place = pick[0] || '';
+          const cityish = [a.city, a.town, a.municipality, a.state].filter((x) => x && !junk.test(x) && x !== place)[0] || '';
+          const region = cityish || a.country || '';
+          const name = place ? (region && region !== place ? place + ', ' + region : place) : rough;
+          this.setState({ locBusy: false });
+          this.pickLoc(name, lat, lng);
+        })
+        .catch(() => { this.setState({ locBusy: false }); this.pickLoc(rough, lat, lng); });
+    }, (err) => {
+      this.setState({ locBusy: false });
+      this.toastMsg(err && err.code === 1 ? 'Location permission denied' : 'Couldn\u2019t get a location');
+    }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
+  };
+  clearLoc = () => { this.setFrameVals({ location: '', lat: undefined, lng: undefined }); this.closeSheet(); };
   saveNote = () => { this.setFrameVal('note', this.state.noteDraft); this.closeSheet(); };
   saveName = () => { this.setRoll('name', (this.state.nameDraft || '').trim() || this.state.roll.name); this.closeSheet(); };
   pickFilm = (v) => { this.setRoll('film', v); this.closeSheet(); };
@@ -805,8 +840,21 @@ class Component extends DCLogic {
       onDelete: () => this.deleteLight(i),
     })));
 
-    const q = s.locQuery.toLowerCase();
-    const locRows = this.locResults.filter(l => l.toLowerCase().includes(q)).map(l => ({ label:l, onClick:() => this.pickLoc(l) }));
+    const q = s.locQuery.trim();
+    const ql = q.toLowerCase();
+    const seenLoc = {};
+    Object.keys(s.frames).forEach((n) => {
+      const fx = s.frames[n];
+      if (fx.location && !seenLoc[fx.location]) seenLoc[fx.location] = { lat: fx.lat, lng: fx.lng };
+    });
+    const pool = Object.keys(seenLoc);
+    if (!pool.length && !this.props.live) this.locResults.forEach((l) => { if (!seenLoc[l]) { seenLoc[l] = {}; pool.push(l); } });
+    const locRows = pool.filter((l) => l.toLowerCase().includes(ql)).map((l) => ({
+      label: l,
+      pinned: typeof seenLoc[l].lat === 'number' ? '\u25c9' : '',
+      onClick: () => this.pickLoc(l, seenLoc[l].lat, seenLoc[l].lng),
+    }));
+    if (q && !pool.some((l) => l.toLowerCase() === ql)) locRows.unshift({ label: 'Use \u201c' + q + '\u201d', pinned: '', onClick: () => this.pickLoc(q) });
 
     const ticks = Array.from({ length: r.capacity }).map((_, i) => {
       const n = i + 1;
@@ -920,6 +968,10 @@ class Component extends DCLogic {
       finAnimOn: !!s.finAnim, finAnimColor: pal.accent, finChipText: String(r.capacity).padStart(2, '0'),
       isWheel, isPick,
       isLocation: sheet === 'location',
+      useMyLocation: this.useMyLocation, clearLoc: this.clearLoc,
+      locBtnLabel: s.locBusy ? 'Finding you\u2026' : 'Use my location',
+      hasFrameLoc: !!f.location,
+      frameCoords: (typeof f.lat === 'number' && typeof f.lng === 'number') ? (f.lat.toFixed(4) + ', ' + f.lng.toFixed(4)) : '',
       isNote: sheet === 'note',
       isLights: sheet === 'lights',
       lightRows, lightDraft: s.lightDraft, lightEditDraft: s.lightEditDraft,

@@ -727,7 +727,7 @@ class Component extends DCLogic {
       };
       if (!this.props.theme0) patch.themeName = d.settings.theme;
       if (!this.props.appearance0) patch.appearance = d.settings.appearance;
-      this.setState(patch, () => { this.applyTheme(); this.geoPhotos = this.geoFromFrames(); });
+      this.setState(patch, () => { this.applyTheme(); });
       this._unsub = this._mod.store.subscribe((nd) => { this.libFrames = nd.frames; });
     }).catch(() => { this.setState({ libReady: true }); });
   };
@@ -878,7 +878,7 @@ class Component extends DCLogic {
     'radial-gradient(circle at 32% 24%, rgba(228,246,236,0.24), transparent 55%), linear-gradient(140deg,#6fa597,#2f504a)',
     'radial-gradient(circle at 30% 24%, rgba(255,228,228,0.26), transparent 55%), linear-gradient(140deg,#c08585,#6e3f44)',
   ];
-  get geoPhotos() { return this.demo ? this.demoGeo : (this._geo || []); }
+  get geoPhotos() { return this.demo ? this.demoGeo : this.geoFromFrames(); }
   set geoPhotos(v) { this._geo = v; }
   demoGeo = [
     { lat:51.5265, lng:-0.0824, count:14, tone:0, roll:'Summer', frame:9, label:'Shoreditch' },

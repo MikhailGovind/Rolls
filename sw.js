@@ -1,5 +1,5 @@
 // Rolls service worker — app shell cached for offline; CDN assets cached as they're used.
-const V = 'rolls-v1';
+const V = 'rolls-v2';
 const SHELL = [
   './app.dc.html', './Opening Screen.dc.html', './Frame Logging Screen.dc.html',
   './support.js', './themes.js', './store.js', './manifest.webmanifest',
