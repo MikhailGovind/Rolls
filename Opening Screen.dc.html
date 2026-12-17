@@ -40,6 +40,8 @@
 .rolls-app *::-webkit-scrollbar { display: none; width: 0; height: 0; }
 /* keyboard focus: a visible ring in the theme's ink, shown instantly (fields set outline:none inline) */
 :focus-visible { outline: 2px solid var(--t-ink, #2A2823) !important; outline-offset: 2px; }
+/* reduce motion: looping ambient motion (stars, comets, drift) plays once; sheets and toasts still move */
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-iteration-count: 1 !important; scroll-behavior: auto !important; } }
 @keyframes sheetUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
 @keyframes sheetIn { from { transform: translateX(100%); } to { transform: translateX(0); } }
 @keyframes scrimIn { from { opacity: 0; } to { opacity: 1; } }
