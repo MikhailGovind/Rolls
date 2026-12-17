@@ -171,8 +171,14 @@ export const store = {
   async importJSON(text, mode = 'replace') {
     const inc = JSON.parse(text);
     if (!inc || inc.app !== 'Rolls' || !Array.isArray(inc.rolls)) throw new Error('Not a Rolls library file');
+    // Check the shape before touching anything: a bad file must not clear the photos already stored.
+    const isObj = (o) => !!o && typeof o === 'object' && !Array.isArray(o);
+    if (inc.frames != null && !(isObj(inc.frames) && Object.values(inc.frames).every((fr) => isObj(fr) && Object.values(fr).every(isObj)))) throw new Error('Not a Rolls library file');
+    if (inc.profile != null && !isObj(inc.profile)) throw new Error('Not a Rolls library file');
+    if (inc.settings != null && !isObj(inc.settings)) throw new Error('Not a Rolls library file');
+    if (!inc.rolls.every(isObj)) throw new Error('Not a Rolls library file');
     const clean = (o) => { const c = { ...o }; delete c.exportedAt; delete c.app; return c; };
-    if (mode === 'replace') { await images.clear().catch(() => {}); data = { ...fresh(), ...clean(inc) }; }
+    if (mode === 'replace') { await images.clear().catch(() => {}); const base = fresh(); data = { ...base, ...clean(inc), frames: inc.frames || {}, profile: { ...base.profile, ...(inc.profile || {}) }, settings: { ...base.settings, ...(inc.settings || {}) } }; }
     else {
       const have = new Set(data.rolls.map((r) => String(r.id)));
       const rolls = data.rolls.concat(inc.rolls.filter((r) => !have.has(String(r.id))));
