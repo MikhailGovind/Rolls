@@ -11,8 +11,9 @@ function lightVars(paper, ink, btn) {
     rail: mix(paper,'#ffffff',0.10), cardAlt: mix(paper,'#ffffff',0.14), chip: mix(paper,'#ffffff',0.17),
     card: mix(paper,'#ffffff',0.28), panel: mix(paper,'#ffffff',0.31), card2: mix(paper,'#ffffff',0.38),
     field: mix(paper,'#ffffff',0.62),
-    ink, ink2: mix(ink,paper,0.18), muted: mix(ink,paper,0.55), muted2: mix(ink,paper,0.48),
-    muted3: mix(ink,paper,0.42), muted4: mix(ink,paper,0.38),
+    // muted ladder tuned so secondary text reads at about 4.5:1 or better on cards (WCAG AA)
+    ink, ink2: mix(ink,paper,0.18), muted: mix(ink,paper,0.34), muted2: mix(ink,paper,0.31),
+    muted3: mix(ink,paper,0.28), muted4: mix(ink,paper,0.25),
     btn, brgb: hx(ink).join(','),
     btnText: btnTextFor(btn), btnTextRgb: hx(btnTextFor(btn)).join(','),
   };
